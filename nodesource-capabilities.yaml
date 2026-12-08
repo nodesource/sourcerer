@@ -2,10 +2,10 @@
 #
 # Hand-maintained, not generated. Every entry records where it was verified and when, so a claim
 # in checklist.yaml / troubleshooting.yaml / glossary.yaml can be traced to a source instead of to
-# memory. This branch (nsolid-7) grounds N|Solid claims against N|Solid Console 7 as it ships at GA
-# (2026-12-09) and the released N|Solid runtime (6.3.10): cite only what the sources below wire end to
-# end, never roadmap. The runtime changes Console 7 was designed with (exit signals and aborts, the
-# snapshot exit-hang fix, eBPF) are merged but not released yet; content says so where it relies on them.
+# memory. It grounds N|Solid claims against N|Solid Console 7 as it ships at GA (2026-12-09) and the
+# N|Solid 7 runtime release, whose exit-signal and abort reporting the content assumes; everything
+# else is as in the released 6.3.10. Cite only what the sources below wire end to end, never roadmap.
+# The snapshot exit-hang fix and eBPF are merged but not released yet; content says so where it relies on them.
 # scripts/validate-content-consistency.js reads this file:
 #   - any `mcp__<server>__<tool>` named in content must appear under mcp_tools
 #   - Appendix B's tool table must match mcp_tools exactly (both directions)
@@ -33,10 +33,10 @@ sources:
     `nsolid` (tools appear as mcp__nsolid__<tool> on a direct install) beside `ncm` and `ns-benchmark`,
     25 skills; every N|Solid data skill needs the `nsolid` server.
   nsolid_source: >-
-    /c/projects/nsolid (N|Solid runtime, Node 24 line). The latest release is 6.3.10. Exit-signal and
+    nodesource/nsolid (N|Solid runtime, Node 24 line). The latest release is 6.3.10. Exit-signal and
     abort reporting (67c9d5f017, "report fatal exits and bound shutdown") and the snapshot exit-hang
-    fix (17a239e645) are merged into node-v24.x-nsolid-v6.x after 6.3.10, so they ship in an
-    upcoming runtime release, not with Console 7's GA (checked 2026-12-08).
+    fix (17a239e645) are merged into node-v24.x-nsolid-v6.x after 6.3.10. The exit-signal and abort
+    reporting ships in the N|Solid 7 runtime release, which the content assumes (checked 2026-12-08).
   ncm_benchmark: The NCM and ns-benchmark MCP servers' own tool descriptions, as loaded in a Claude Code session (2026-09-23); unchanged by Console 7.
 
 # What most of the N|Solid entries below need from the agent side (Console 7 backend README,
@@ -50,10 +50,10 @@ agent_requirements:
     exit events. The 6.x ZeroMQ protocol (NSOLID_COMMAND) isn't supported, and NSOLID_COMMAND takes
     precedence over NSOLID_SAAS, so a leftover one keeps the process off Console 7.
   exit_reporting: >-
-    Released runtimes (6.3.10 and earlier) report process.exit(), a natural end, and uncaught errors
+    N|Solid 6.3.10 and earlier report process.exit(), a natural end, and uncaught errors
     and rejections with their error and stack; they report SIGTERM, SIGINT and SIGHUP as exit codes
     15, 2 and 1 with no exitSignal, don't report aborts (running out of V8 heap included: the process
-    ends as `lost`), and as PID 1 don't exit on SIGTERM. What follows needs an upcoming runtime release:
+    ends as `lost`), and as PID 1 don't exit on SIGTERM. The N|Solid 7 runtime, which the content assumes, adds:
     the exit event carries the exit code and, when a signal ended the process, its name in
     exitSignal: SIGTERM, SIGINT, or SIGHUP (the code is the signal's number), or SIGABRT (code 6) for
     an abort: running out of V8 heap, process.abort(), a fatal V8 error, a failed check, or an
@@ -102,8 +102,8 @@ mcp_tools:
     agent_packages: 'Read. A process''s installed npm packages (name@version) from its latest inventory. Drops the loaded flag: use get_sbom or get_vulnerability for loaded.'
     list_threads: 'Read. A process''s JavaScript threads (main 0 and workers), each with its latest loop utilization, idle share and lag, heap used and limit, external memory, active handles and requests, and HTTP requests per second served and made.'
     find_package: 'Read. Which processes seen in the last 7 days have an npm package installed, grouped by version, with apps and up to 10 sample processes per version.'
-    list_events: 'Read. Process events, newest first (default last 7 days, up to 100): connect, disconnect, loop_blocked and loop_unblocked (blockedFor, stack), exit (code, error, stack, and from an upcoming runtime release the signal), lost (a process gone 15 minutes with no exit reported, placed when it was last heard from; under a released runtime, an aborted process too), reconfigure, packages_changed (inventory diff). Filter by `types`, `where`, or words. There is no vulnerability or alert event.'
-    list_ended_processes: 'Read. Tombstones of ended processes, newest first (default last day): ending `exited` (sent an exit event: code, signal, error) or `lost` (gone 15 minutes without one: a SIGKILL, a kernel OOM kill included, host loss, or an abort under a released runtime), lifetime, peaks over its life, event counts, longest block, files; `byApp` counts per app. A lost process is also a `lost` event that event rules match.'
+    list_events: 'Read. Process events, newest first (default last 7 days, up to 100): connect, disconnect, loop_blocked and loop_unblocked (blockedFor, stack), exit (code, error, stack, and on the N|Solid 7 runtime the signal), lost (a process gone 15 minutes with no exit reported, placed when it was last heard from; under N|Solid 6.3.10 and earlier, an aborted process too), reconfigure, packages_changed (inventory diff). Filter by `types`, `where`, or words. There is no vulnerability or alert event.'
+    list_ended_processes: 'Read. Tombstones of ended processes, newest first (default last day): ending `exited` (sent an exit event: code, signal, error) or `lost` (gone 15 minutes without one: a SIGKILL, a kernel OOM kill included, host loss, or an abort under N|Solid 6.3.10 and earlier), lifetime, peaks over its life, event counts, longest block, files; `byApp` counts per app. A lost process is also a `lost` event that event rules match.'
     event_stacks: 'Read. Blocked loops grouped by frame, or exits grouped by error stack, most frequent first (default last day): count, longest and total block, processes, apps, first and last time.'
     event_histogram: 'Read. Process events of each type per time bucket, with list_events'' filters: how often loops blocked or processes exited or were lost, over any range.'
     list_metrics: 'Read. Every metric name reported in the last day (N|Solid''s and any other OTLP gauge or sum), with kind, unit, scope (process or thread), and default aggregation.'
