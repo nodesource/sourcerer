@@ -1,0 +1,32 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# generated from ../checklist.yaml, ../troubleshooting.yaml, and
+# ../glossary.yaml by scripts/build-data.mjs — never hand-edit
+src/data/checklist.generated.json
+src/data/troubleshooting.generated.json
+src/data/glossary.generated.json
+src/data/meta.generated.json
+src/data/facets.generated.json
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

@@ -1,0 +1,297 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:nodesource:schema:verdict-file",
+  "title": "Checklist results file",
+  "description": "One results file consumed by `score`: a group label, optional facts updates, and an array of verdicts. This schema validates the file's shape, its enums, the string limits and the requirements that depend on a single verdict's outcome. It cannot express the cross-item rules the scorer enforces: scope comes from the facts file, there is at most one verdict per checklist item, every in-scope item needs exactly one, checks must have the same length as the item's checks in checklist.yaml, the outcome and checks must agree (the schema states only the rules for partial, at least one fail or partial check and at least one pass or partial check, and for fail, at least one fail or partial check), secret-shaped text is rejected, and the evidence-path rule is only approximated by the pattern on `$defs.path`.",
+  "type": "object",
+  "properties": {
+    "group": {
+      "type": "string"
+    },
+    "facts_updates": {
+      "type": "object"
+    },
+    "verdicts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/verdict"
+      }
+    }
+  },
+  "required": ["verdicts"],
+  "additionalProperties": true,
+  "$defs": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?![A-Za-z]:)(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^\\\\]+$"
+    },
+    "evidence": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "lines": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": ["path", "note"],
+      "additionalProperties": true
+    },
+    "check": {
+      "type": "object",
+      "properties": {
+        "result": {
+          "enum": ["pass", "partial", "fail", "needs-execution", "not-applicable"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": ["result"],
+      "additionalProperties": true
+    },
+    "action": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": ["scanner", "tests", "compiler", "live-request", "drill", "ci"]
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": ["kind", "command"],
+      "additionalProperties": true
+    },
+    "live": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "enum": ["confirmed", "no-signal", "not-connected", "not-checked"]
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "observed_at": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "required": ["status"],
+      "additionalProperties": true
+    },
+    "verdict": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outcome": {
+          "enum": ["pass", "partial", "fail", "needs-execution", "self-attested"]
+        },
+        "confidence": {
+          "enum": ["computable", "proxy", "judgment"]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "searched": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/path"
+          }
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/check"
+          }
+        },
+        "action": {
+          "$ref": "#/$defs/action"
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1
+        },
+        "live": {
+          "$ref": "#/$defs/live"
+        },
+        "equivalent": {
+          "type": "object",
+          "properties": {
+            "named": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "used": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "misses": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "required": ["id", "outcome", "summary"],
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "pass"
+              }
+            },
+            "required": ["outcome"]
+          },
+          "then": {
+            "required": ["confidence", "checks", "evidence"],
+            "properties": {
+              "evidence": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "partial"
+              }
+            },
+            "required": ["outcome"]
+          },
+          "then": {
+            "required": ["confidence", "checks", "evidence"],
+            "properties": {
+              "evidence": {
+                "minItems": 1
+              },
+              "checks": {
+                "allOf": [
+                  {
+                    "contains": {
+                      "properties": {
+                        "result": {
+                          "enum": ["fail", "partial"]
+                        }
+                      },
+                      "required": ["result"]
+                    }
+                  },
+                  {
+                    "contains": {
+                      "properties": {
+                        "result": {
+                          "enum": ["pass", "partial"]
+                        }
+                      },
+                      "required": ["result"]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "fail"
+              }
+            },
+            "required": ["outcome"]
+          },
+          "then": {
+            "required": ["confidence", "checks"],
+            "properties": {
+              "checks": {
+                "contains": {
+                  "properties": {
+                    "result": {
+                      "enum": ["fail", "partial"]
+                    }
+                  },
+                  "required": ["result"]
+                }
+              }
+            },
+            "anyOf": [
+              {
+                "required": ["evidence"],
+                "properties": {
+                  "evidence": {
+                    "minItems": 1
+                  }
+                }
+              },
+              {
+                "required": ["searched"],
+                "properties": {
+                  "searched": {
+                    "minItems": 1
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "needs-execution"
+              }
+            },
+            "required": ["outcome"]
+          },
+          "then": {
+            "required": ["checks", "action"]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "self-attested"
+              }
+            },
+            "required": ["outcome"]
+          },
+          "then": {
+            "required": ["question"]
+          }
+        }
+      ]
+    }
+  }
+}

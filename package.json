@@ -1,0 +1,30 @@
+{
+  "name": "sourcerer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Production-readiness checklist for Node.js, authored as structured data and rendered to Markdown.",
+  "main": "index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "validate:facets": "node scripts/validate-facets.js",
+    "validate:glossary": "node scripts/validate-glossary.js",
+    "validate:content-consistency": "node scripts/validate-content-consistency.js",
+    "build:checklist": "node scripts/generate-markdown.js",
+    "build:troubleshooting": "node scripts/generate-troubleshooting.js",
+    "build:glossary": "node scripts/generate-glossary-markdown.js",
+    "build": "npm run validate:facets && npm run validate:glossary && npm run validate:content-consistency && npm run build:checklist && npm run build:troubleshooting && npm run build:glossary && npm run build:adr-pack",
+    "test": "node --test --test-force-exit scripts/adr-pack.test.mjs scripts/checklist.test.mjs scripts/package.test.mjs",
+    "build:adr-pack": "node scripts/generate-adr-pack.js",
+    "build:module": "node scripts/build-checklist-module.js",
+    "build:package": "node scripts/build-package.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT AND CC-BY-ND-4.0 AND CC-BY-4.0",
+  "type": "commonjs",
+  "dependencies": {
+    "js-yaml": "^5.4.1"
+  }
+}

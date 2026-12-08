@@ -1,0 +1,293 @@
+# Grounded registry of NodeSource capabilities that checklist content may cite.
+#
+# Hand-maintained, not generated. Every entry records where it was verified and when, so a claim
+# in checklist.yaml / troubleshooting.yaml / glossary.yaml can be traced to a source instead of to
+# memory. This branch (nsolid-7) grounds N|Solid claims against N|Solid Console 7 as it ships at GA
+# (2026-12-09) and the released N|Solid runtime (6.3.10): cite only what the sources below wire end to
+# end, never roadmap. The runtime changes Console 7 was designed with (exit signals and aborts, the
+# snapshot exit-hang fix, eBPF) are merged but not released yet; content says so where it relies on them.
+# scripts/validate-content-consistency.js reads this file:
+#   - any `mcp__<server>__<tool>` named in content must appear under mcp_tools
+#   - Appendix B's tool table must match mcp_tools exactly (both directions)
+#   - any backticked kebab-case N|Solid event name in content must appear under events (the 6.x
+#     names are gone from events, so a leftover `agent-exit` or `process-blocked` now fails)
+#   - a verify_hook's event types (type == "...", types: [...]) must be in events.agent_events
+#   - any phrase under retracted_claims fails the build wherever it appears
+#
+# When a capability changes (or turns out never to have existed), change it HERE first; the build
+# then points at every place in the content that relied on it.
+schema_version: 2
+
+sources:
+  console7_backend: >-
+    N|Solid Console 7 backend source, origin/main at 543d5ace, the GA build, re-read 2026-12-08
+    (first read 2026-10-06 at c5e363e, then 2026-10-08 at 11a4a59). apps/mcp/src/tools.ts for each tool's description,
+    arguments, permission gate, and output shaping; packages/alerting and apps/rules-worker for
+    alerting; packages/domain/src/metrics-catalog.ts for metric names. Local path omitted because it
+    carries the internal project name.
+  console7_docs: >-
+    The N|Solid 7.x docs, docs/console/*.md on the nsdocs 7.x branch (339c716, 2026-12-07). Where docs
+    and source disagree, source wins.
+  nsolid_plugin: >-
+    nsolid-plugin's Console 7 branch, nsolid-console-7 (e2d31a5, 2026-12-07): registers the server as
+    `nsolid` (tools appear as mcp__nsolid__<tool> on a direct install) beside `ncm` and `ns-benchmark`,
+    25 skills; every N|Solid data skill needs the `nsolid` server.
+  nsolid_source: >-
+    /c/projects/nsolid (N|Solid runtime, Node 24 line). The latest release is 6.3.10. Exit-signal and
+    abort reporting (67c9d5f017, "report fatal exits and bound shutdown") and the snapshot exit-hang
+    fix (17a239e645) are merged into node-v24.x-nsolid-v6.x after 6.3.10, so they ship in an
+    upcoming runtime release, not with Console 7's GA (checked 2026-12-08).
+  ncm_benchmark: The NCM and ns-benchmark MCP servers' own tool descriptions, as loaded in a Claude Code session (2026-09-23); unchanged by Console 7.
+
+# What most of the N|Solid entries below need from the agent side (Console 7 backend README,
+# docs/agent-protocol.md; nsolid runtime source).
+agent_requirements:
+  connection: >-
+    The gRPC agent: NSOLID_SAAS (an ingest token; set NSOLID_GRPC as well so the agent doesn't also
+    start its legacy ZeroMQ connection) or NSOLID_GRPC (hostname mode). The OTLP agent mode
+    (NSOLID_OTLP=otlp) sends traces and metrics only: no commands, remote settings, profiles,
+    snapshots, package inventory (so no findings or SBOM), behavioral watch, or blocked-loop and
+    exit events. The 6.x ZeroMQ protocol (NSOLID_COMMAND) isn't supported, and NSOLID_COMMAND takes
+    precedence over NSOLID_SAAS, so a leftover one keeps the process off Console 7.
+  exit_reporting: >-
+    Released runtimes (6.3.10 and earlier) report process.exit(), a natural end, and uncaught errors
+    and rejections with their error and stack; they report SIGTERM, SIGINT and SIGHUP as exit codes
+    15, 2 and 1 with no exitSignal, don't report aborts (running out of V8 heap included: the process
+    ends as `lost`), and as PID 1 don't exit on SIGTERM. What follows needs an upcoming runtime release:
+    the exit event carries the exit code and, when a signal ended the process, its name in
+    exitSignal: SIGTERM, SIGINT, or SIGHUP (the code is the signal's number), or SIGABRT (code 6) for
+    an abort: running out of V8 heap, process.abort(), a fatal V8 error, a failed check, or an
+    uncaught C++ exception. An abort's error is the fatal text ("FATAL ERROR: <location> <message>",
+    as Node prints it), with the JavaScript stack when it can be read (never when out of memory).
+    N|Solid's signal handler is installed only where the app hasn't registered its own, so
+    exitSignal SIGTERM means the process had no shutdown handler. As PID 1 without an init, a
+    signalled process exits with 128 plus the signal's number. A process waits at most 5 s for its
+    exit event to be sent. A SIGKILL, a kernel (cgroup) OOM kill included, can't be reported: the
+    process becomes a `lost` tombstone after 15 minutes, and a `lost` agent event that rules can
+    match. Source: nsolid 67c9d5f017 on node-v24.x-nsolid-v6.x, unreleased. Client-certificate agent auth
+    (NSOLID_GRPC_CLIENT_CERT/_KEY) and eBPF profiling aren't in a released runtime either; don't cite them.
+  known_agent_bugs: >-
+    The heap-snapshot exit hang (a process with continuous profiling on hangs at exit after a
+    snapshot) is fixed on the v6.x line (17a239e645) but not in 6.3.10. N|Solid after 6.3.9 honors
+    the Console's per-snapshot redaction request; 6.3.9 and earlier follow the redactSnapshots
+    setting, which Console 7 turns on when an agent connects. On-demand
+    CPU profiles are refused (409) while continuous profiling is on. Only nsolid.logger lines are
+    exported as logs, never console.*, and they carry no trace or span id.
+  defaults: >-
+    Continuous-profile window 30 s (NSOLID_CONT_CPU_PROFILE_INTERVAL; runtime lib/nsolid.js), blocked-loop
+    threshold 200 ms, metrics interval 5 s. Package inventories are re-read at session start and every
+    6 hours; the startup node_modules scan doesn't follow symlinked package directories (pnpm), so
+    there only loaded packages appear.
+
+mcp_tools:
+  # 67 of the 87 tools Console 7 lists at GA (543d5ace). Not cited in content yet, so not listed
+  # here (Appendix B must match this list): agent_sessions, app_packages, compare_release_heap,
+  # compare_release_hotspots, continuous_cpu, continuous_function, continuous_hotspots,
+  # desired_config_history, download_asset, get_org, get_sourcemap_set, list_alert_starters,
+  # list_continuous_profiling, list_vulnerability_statements, org_usage, release_trend, restore_asset,
+  # set_vulnerability_statement, unsilence_alert, withdraw_vulnerability_statement. continuous_function
+  # and the eBPF side of the continuous_* tools need eBPF profiling, which no released runtime has.
+  # Read tools are always listed (a call can still be refused per tenant). Action tools are
+  # listed only when the caller holds the named permission on some tenant. OAuth MCP sign-ins are
+  # capped at the read and operate scopes, so admin-tier tools never appear there. Every tool's
+  # arguments are strict: a misspelled argument is an error (be499c1). Unknown fields in a `where`
+  # expression are rejected (400).
+  nsolid:
+    list_tenants: 'Read. The connection''s identity, scopes, and per-tenant permissions and feature flags. Proves which tenant a hook reads and whether it holds a permission such as nsolid:manage-alerts.'
+    list_apps: 'Read. Apps seen since `seenSince` (default 7 days), each with agent counts by status (connected, disconnected, exited), the app, N|Solid, and Node.js versions in use, and lastSeen.'
+    expression_help: 'Read. The `where` syntax and field catalog (names, types, operators) for one context: agent, fleet, selector, span, log, event, finding, or behavior.'
+    find_agents: 'Read. Processes (one agent per process; a restart is a new agent) by app, status, tag, substring, saved view, or a `where` over agent fields (user, nodeEnv, nodeVersion, appVersion, tags, pkg(), configState, processStart, lastSeen > ago(15m), ...). Returns appVersion, status, versions, tags, lastSeen; up to 200, with a note when more match.'
+    fleet_snapshot: 'Read. Connected processes only, with the latest value of a fixed set of 20 metrics (cpu_percent, rss, used_heap_size, heap_size_limit, loop_utilization, loop_estimated_lag, active_handles, http_server.p99, gc_dur_us.p99, ...), filtered by an expression mixing metrics and agent fields, sorted, or grouped by app or host; `stale` marks no sample in three intervals. Live, not history.'
+    get_agent: 'Read. One process in full: versions, host, raw process info, reported config, startup timings, latest session, live presence, its Node.js line''s end of life and core advisories, and once it has ended its tombstone (ending, exit code and signal, error and stack, peaks over its life, events, files, advisories).'
+    agent_packages: 'Read. A process''s installed npm packages (name@version) from its latest inventory. Drops the loaded flag: use get_sbom or get_vulnerability for loaded.'
+    list_threads: 'Read. A process''s JavaScript threads (main 0 and workers), each with its latest loop utilization, idle share and lag, heap used and limit, external memory, active handles and requests, and HTTP requests per second served and made.'
+    find_package: 'Read. Which processes seen in the last 7 days have an npm package installed, grouped by version, with apps and up to 10 sample processes per version.'
+    list_events: 'Read. Process events, newest first (default last 7 days, up to 100): connect, disconnect, loop_blocked and loop_unblocked (blockedFor, stack), exit (code, error, stack, and from an upcoming runtime release the signal), lost (a process gone 15 minutes with no exit reported, placed when it was last heard from; under a released runtime, an aborted process too), reconfigure, packages_changed (inventory diff). Filter by `types`, `where`, or words. There is no vulnerability or alert event.'
+    list_ended_processes: 'Read. Tombstones of ended processes, newest first (default last day): ending `exited` (sent an exit event: code, signal, error) or `lost` (gone 15 minutes without one: a SIGKILL, a kernel OOM kill included, host loss, or an abort under a released runtime), lifetime, peaks over its life, event counts, longest block, files; `byApp` counts per app. A lost process is also a `lost` event that event rules match.'
+    event_stacks: 'Read. Blocked loops grouped by frame, or exits grouped by error stack, most frequent first (default last day): count, longest and total block, processes, apps, first and last time.'
+    event_histogram: 'Read. Process events of each type per time bucket, with list_events'' filters: how often loops blocked or processes exited or were lost, over any range.'
+    list_metrics: 'Read. Every metric name reported in the last day (N|Solid''s and any other OTLP gauge or sum), with kind, unit, scope (process or thread), and default aggregation.'
+    query_metric: 'Read. One metric over time per agent, app, host, or thread, summarized (min, avg, max, latest, first and last timestamps) with a downsampled series. Snake_case names (camelCase accepted on input); counters default to a per-second rate, latency summaries to p99. An unknown name returns zero series, so assert a non-empty result; `where` selects processes connected now, while `agentIds` also reaches ended ones. Raw points 14 days, 1-minute rollups 90, hourly 395; percentiles raw only.'
+    search_spans: 'Read. Spans (kept 7 days), newest or slowest first (up to 50), by service, name, agent, status, duration, root, or attributes (`attr["http.route"] == "/orders"`, values compared as strings); returns each span''s attributes. No counts or alerting over MCP.'
+    span_histogram: 'Read. Spans per time bucket with search_spans'' filters: how many, how many failed, p50 and p99 duration; rootOnly counts one span per request. Buckets without spans are left out.'
+    get_trace: 'Read. One trace as text: who called whom, including callees with no spans of their own (databases, outside hosts, DNS) with call counts, times, and failures, then an indented span tree; with `attributes` (or `attributeKeys`), each span''s attributes and error message under it.'
+    search_logs: 'Read. OTLP log records (kept 14 days), newest first, by text, minimum severity, agent, trace, or `where` over log fields and attributes. From the agent, only lines written through nsolid.logger, with no trace id; records an OpenTelemetry SDK or collector sends keep their trace and span ids. The Console has no Logs screen. Search only: no counts, aggregation, or log-based alerting; bodies cut at 500 characters.'
+    list_assets: 'Read. CPU profiles, heap profiles and samplings, and heap snapshots, newest first (up to 100), with origin (command, continuous, api), status (completed, failed, expired), finishedAt, analyzed, pinned. Continuous profiles are listed (no origin filter: filter client-side); their files are kept a day unless an alert keeps them, their rows far longer.'
+    asset_usage: 'Read. The tenant''s tier, file retention, pinned and alert-kept budgets, and this month''s profile and snapshot use against its allowance (commands that make files are refused once it''s used).'
+    profile_hotspots: 'Read. A CPU profile''s hottest functions with npm package and version ((app), (node), (v8), (idle)) and how many frames sourcemaps named. Works after the file has expired.'
+    heap_summary: 'Read. What a heap asset holds without downloading it: live bytes by allocating function and package (heap sampling), or objects and bytes by class (snapshots and allocation timelines). No string contents, retained sizes, or retainer paths; oversized snapshots are skipped.'
+    heap_diff: 'Read. The classes that grew between two heap snapshots of a process, largest growth first, with count and size deltas.'
+    list_commands: 'Read. Commands sent to agents, newest first, with origin (bootstrap, desired_config, schedule, manual, api, alert), requester, status, times, and resulting asset; origin alert proves a rule''s diagnostic ran. No status or origin filter over MCP.'
+    list_desired_configs: 'Read. Desired configs: target expression, settings, priority, enabled, expiry (overrides), and who last changed each.'
+    preview_desired_config: 'Read (dry run). What saving a desired config would change on connected processes, without saving it.'
+    agent_config: 'Read. One process''s settings: observed (what the agent last reported), baseline, desired, which config set each key, pending changes, drift, and state (converged, pending, drift, failed). Proves a setting such as tracingEnabled or contCpuProfile is in effect, not only configured.'
+    package_calls: 'Read. Which packages call which, and which Node.js built-ins (as node:<module>), in an app''s CPU profiles, with versions, first function entered, CPU share, and first and last seen.'
+    list_releases: 'Read. An app''s versions, newest first: when each was first seen or marked from CI, commit, link, and how many connected processes run it.'
+    list_sourcemaps: 'Read. Sourcemap sets uploaded per app version, with upload time, uploader, and when each last named a profile''s frames.'
+    compare_releases: 'Read. What a release changed in an app''s CPU share by package or function against another release (default newest against the one before), with Welch''s t confidence across profiles and the Node.js version each ran; says when there aren''t enough profiles.'
+    compare_release_calls: 'Read. Calls between packages and into Node.js built-ins that are new, gone, or moved between two releases (new calls into built-ins that run programs, compile code, start threads, or use the network first), plus packages added, removed, and upgraded from the processes'' inventories.'
+    list_views: 'Read. Saved views: named filter expressions for find_agents and fleet_snapshot. Not alerts.'
+    list_alerts: 'Read. Alerts, firing first (up to 100), by state or rule: fingerprint, rule, group, severity, state, the value it last saw, how many evaluations held or events matched, when it fired, last held and resolved, acked, silencedUntil. get_alert adds evidence, history and notifications.'
+    get_alert: 'Read. One alert in full: group, value, count, firedAt, resolvedAt, lastSeenAt, evidence (the event that fired it, the diagnostic command and asset), profiles kept around it, transition history (newest 100), and notifications (newest 50) with status pending, sent, or dead, attempts, lastError, sentAt. The MCP proof that a rule fired and was delivered.'
+    list_behaviors: 'Read. Behavioral-watch records per app: capability (an npm package newly calling child_process or cluster, node:vm, network modules, worker_threads, or fs), package (newly running at all), regression (more of the busy CPU in a release than the release before, at high confidence), drift (dependency versions changed with no new release); versionChange marks arrival with a new package version. From CPU profile samples only: needs about 20 profiles of history per app, misses code that didn''t run while profiled, counts only npm packages as callers, and can''t see eval or new Function.'
+    accept_behavior: 'Action (nsolid:hide-security-vulnerabilities). Takes a behavior into its app''s baseline: the watch doesn''t raise it again for that app, and its alerts resolve.'
+    list_vulnerabilities: 'Read. Findings per app and advisory: OSV advisories and malicious-package reports (MAL-) matched against installed packages, Node.js core advisories (NODE-CORE-), and Node.js end of life (NODE-EOL-<line>-SOON 90 days ahead, NODE-EOL-<line> once ended); each with severity, aliases (CVE ids), evidence (installed < loaded < running, running meaning seen in a CPU profile within 30 days), knownExploited (its CVE is in CISA''s KEV catalog: when listed, the federal due date, ransomware use), the VEX statement on it (vex), packages with fixes and the direct dependency that brings them in, processes seen in the last day, openedAt. Leaves out findings stated not_affected, false_positive or fixed. Re-derived every minute from live inventories.'
+    get_vulnerability: 'Read. One advisory (GHSA-, MAL-, or NODE-CORE-) in full: details, references, affected ranges, every app it was found in, and each installed copy with its path, whether it was loaded, the dependency chains to it, and the processes (seen in the last day, up to 200) that have it.'
+    get_sbom: 'Read. A process''s or app''s runtime SBOM: a summary (packages, how many loaded, direct dependencies, duplicate versions, packages NCM rates high or critical, matched advisories with fixes and VEX statements, the not-affected ones apart) or, with format cyclonedx, the CycloneDX 1.6 document (components carry nsolid:loaded, the package''s license from NCM, and its NCM risk level) when it fits a context window. CycloneDX only; no file hashes.'
+    list_runtimes: 'Read. The Node.js versions the tenant''s processes ran in the last day, riskiest first: release line, end of life (flagged 90 days ahead) and the line to move to, core advisories, the lowest release that fixes them, and checkedAt for the Node.js advisory data.'
+    vulnerability_data: 'Read. Whether the data findings rest on is current: the OSV mirror''s source, advisory count, newest record, last check and full import, and the last sync''s error; the Node.js sources (core advisories, release schedule, release index), each with when it last checked and changed; and the CISA KEV catalog''s version, size, last check and error.'
+    list_alert_rules: 'Read. Alert rules in set_alert_rule''s terms: enabled, severity, scope, description, condition (finding and behavior rules included), grouping, windows, channels, diagnostic. `health` proves a rule works before it ever fires: status ok (evaluated in the last 3 minutes), no-data (a metric rule found no agent in scope reporting the metric), failing (lastError), stale (the rules worker stopped evaluating), waiting (not evaluated since saved) or off; evaluatedAt; the groups the last evaluation saw and how many held; for event rules, when an event was last checked against it and last matched.'
+    list_alert_channels: 'Read. Notification channels (webhook, slack, teams, pagerduty, email): name, kind, enabled, masked address hint (for email, how many recipients confirmed). Admins create them over REST or the web UI; test_alert_channel tests one.'
+    list_alert_deliveries: 'Read. The notification outbox, newest first: each notification of an alert (or a channel test) to a channel, whether it was sent, is still being tried, or gave up (dead), the attempts and the last error. The proof notifications reach their channels.'
+    test_alert_channel: 'Action, admin tier (API token only, never an OAuth sign-in). Sends a test notification through the outbox and waits up to 20 s for its delivery: sent, retrying, or dead with the error.'
+    list_audit_events: 'Read, admin tier (nsolid:audit-log; API token only, never an OAuth sign-in). Every acting or administrative request, allowed or refused, plus NodeSource support''s reads and every download of a heap snapshot, heap profile or source: when, who (a person or a token), the OAuth client, the operation and target, how it ended.'
+    ack_alert: 'Action (nsolid:manage-alerts). Acknowledges an alert until its next episode.'
+    silence_alert: 'Action (nsolid:manage-alerts). Stops one alert''s notifications for up to a week while it keeps changing state. unsilence_alert ends a silence early.'
+    set_alert_rule: 'Action (nsolid:manage-alerts). Creates or replaces a rule, whole. metric: one metric''s avg, min, max, sum, last, rate or change over the last complete minute or windowMinutes (up to a day), optionally a ratio with `per`, or up to five metrics named A to E in `values` chained with &&, || and !; held forMinutes, keepFiringForMinutes; noData ok (a silent group doesn''t breach) or fire (a group that reported in the last hour and went silent fires). event: each matching process event, or `count` of them within withinMinutes; a blockedFor bound lowers blockedLoopThreshold on the agents in scope. finding or behavior: those opened after the rule is saved. Scope (metric and event rules), groupBy agent or app, enabled, description, up to 10 channels (a channel the tenant lacks is refused), an optional diagnostic (profile, heap_sampling, snapshot; diagnoseDurationMs, diagnosePerAppPerHour; agent-grouped alerts only, and no profile of a process that profiles continuously). Answers with the saved rule and warnings, such as a metric no agent reported in 7 days.'
+    set_alert_rule_enabled: 'Action (nsolid:manage-alerts). Switches a rule on or off, leaving the rest of it as it is; off, it evaluates nothing and its open alerts resolve.'
+    delete_alert_rule: 'Action (nsolid:manage-alerts; destructive). Deletes a rule and its alerts; its firing alerts resolve first, so their channels hear of it.'
+    take_cpu_profile: 'Action (nsolid:generate-cpu-profile). Profiles one thread of a process for 1 to 60 s, waits, and returns its hotspots. Refused (409) while continuous profiling is on.'
+    get_source_code: 'Action (admin-tier nsolid:source-code plus the source-viewer feature flag). Reads a script''s source from a running process, around a line; every pull and read is audited. Never listed for OAuth MCP sign-ins.'
+    take_heap_snapshot: 'Action (nsolid:generate-heap-snapshot). A full heap snapshot; the process pauses while it''s written; strings are redacted (N|Solid after 6.3.9 honors the Console''s request; 6.3.9 and earlier follow redactSnapshots, on unless turned off).'
+    take_heap_sampling: 'Action (nsolid:generate-heap-sample). Low-overhead heap sampling for 1 to 60 s; read with heap_summary.'
+    take_heap_profile: 'Action (nsolid:generate-heap-sample). An allocation timeline, optionally with allocation stacks; the process pauses at the end while the snapshot is written.'
+    refresh_agent: 'Action (nsolid:dynamic-configuration). Asks a process to report its info, package inventory, or startup timings again.'
+    reconfigure_agent: 'Action (nsolid:dynamic-configuration). A one-shot settings change on one process (interval, blockedLoopThreshold, tracingEnabled, traceSampleRate, contCpuProfile, pauseMetrics, promiseTracking, redactSnapshots, assetsEnabled, tags); a desired config sets the keys it manages back.'
+    set_desired_config: 'Action (nsolid:dynamic-configuration). Saves settings the backend keeps matching processes at, now and as they connect, by expression, app, tags, one agent, or all agents, with priority and optional expiry; returns a preview.'
+    delete_desired_config: 'Action (nsolid:dynamic-configuration). Deletes a desired config; processes return to their own settings for the keys only it set.'
+    mark_release: 'Action (nsolid:releases). Records a deploy of an app version with its commit, link, and notes.'
+    save_view: 'Action (nsolid:make-custom-view). Saves a named filter expression for the tenant.'
+    delete_view: 'Action (nsolid:make-custom-view). Deletes a saved view.'
+    pin_asset: 'Action (nsolid:manage-assets). Keeps an asset''s file past retention, within the pinned budget.'
+    unpin_asset: 'Action (nsolid:manage-assets). Returns a pinned asset to normal retention.'
+  ncm:
+    getPackageQuality: One npm package's vulnerability severity, known issues, and quality scores.
+    getPackageVersions: Batch form of getPackageQuality.
+  ns-benchmark:
+    run_benchmark: Starts a function-level microbenchmark job. Not a load test.
+    get_benchmark_result: Status/result of a benchmark job.
+    compare_benchmarks: Permutation-test comparison of two benchmark jobs (default verdict needs p<0.05 and >=25% improvement).
+
+# Metric names (packages/domain/src/metrics-catalog.ts, generated from the runtime's nsolid.h). Write
+# snake_case: query tools accept camelCase on input, but alert rules match only the stored name.
+metrics:
+  process: [uptime, system_uptime, free_mem, total_mem, block_input_op_count, block_output_op_count, ctx_switch_involuntary_count, ctx_switch_voluntary_count, ipc_received_count, ipc_sent_count, page_fault_hard_count, page_fault_soft_count, signal_count, swap_count, rss, load_1m, load_5m, load_15m, cpu_user_percent, cpu_system_percent, cpu_percent]
+  thread: [active_handles, active_requests, total_heap_size, total_heap_size_executable, total_physical_size, total_available_size, used_heap_size, heap_size_limit, malloced_memory, external_memory, peak_malloced_memory, number_of_native_contexts, number_of_detached_contexts, gc_count, gc_forced_count, gc_full_count, gc_major_count, dns_count, http_client_abort_count, http_client_count, http_server_abort_count, http_server_count, loop_idle_time, loop_iterations, loop_iter_with_events, events_processed, events_waiting, provider_delay, processing_delay, loop_total_count, pipe_server_created_count, pipe_server_destroyed_count, pipe_socket_created_count, pipe_socket_destroyed_count, tcp_server_created_count, tcp_server_destroyed_count, tcp_client_created_count, tcp_client_destroyed_count, udp_socket_created_count, udp_socket_destroyed_count, promise_created_count, promise_resolved_count, fs_handles_opened, fs_handles_closed, gc_dur_us99_ptile, gc_dur_us_median, dns99_ptile, dns_median, http_client99_ptile, http_client_median, http_server99_ptile, http_server_median, loop_utilization, res_5s, res_1m, res_5m, res_15m, loop_avg_tasks, loop_estimated_lag, loop_idle_percent]
+  summaries: [gc_dur_us, dns, http_client, http_server]
+  fleet_snapshot: [cpu_percent, rss, load_1m, free_mem, total_mem, uptime, used_heap_size, total_heap_size, heap_size_limit, external_memory, loop_utilization, loop_estimated_lag, active_handles, active_requests, http_server.p50, http_server.p99, http_client.p50, http_client.p99, dns.p99, gc_dur_us.p99]
+  absent: >-
+    Not reported: container memory limit (total_mem is the host's) or CPU throttling, HTTP status-code
+    counts, live timer count, open file descriptors against the limit, libuv threadpool queue depth,
+    outbound pool slots, span throughput, runtime flags (execArgv), glibc or OS release.
+
+events:
+  # Process event types: list_events, event_stacks, event alert rules (packages/expr/src/catalogs.ts).
+  agent_events: [connect, disconnect, loop_blocked, loop_unblocked, exit, lost, reconfigure, packages_changed]
+  # x-nsolid-event values and the webhook body's `event` field.
+  alert_notification_events: [firing, resolved, test]
+  # Webhook headers (signature: v1=<hex HMAC-SHA256 of "<timestamp>.<body>">, user agent nsolid-alerts/1).
+  webhook_headers: [x-nsolid-event, x-nsolid-idempotency-key, x-nsolid-timestamp, x-nsolid-signature]
+  # SSE change stream (REST only, at most once, no history: a trigger, never proof).
+  change_stream: [agent.connected, agent.disconnected, agent.exited, agent.updated, agent.packages_changed, app.released, loop.blocked, loop.unblocked, command.sent, command.completed, command.failed, command.timed_out, asset.completed, asset.failed, asset.expired, asset.pinned, asset.unpinned, asset.deleted, asset.restored, config.updated, config.deleted, view.updated, view.deleted, alert.firing, alert.resolved, alert.updated, alert_rule.updated, alert_rule.deleted, vulnerability.found, vulnerability.resolved, behavior.detected, behavior.accepted, behavior.cleared, fleet.sample]
+
+# Span types (`nsolid.span_type`), which search_spans and span expressions filter on as `type`
+# (packages/otlp-normalize/src/traces.ts). Not events.
+span_types: [dns, gc, http_client, http_server, custom]
+
+# Console 7 capabilities reachable over REST but not MCP. A hook or skill relying on one needs an API
+# token with the named scope and permission (a tenant admin creates one with POST
+# /v1/tenants/{tenant}/tokens); OAuth MCP sign-ins are capped at read and operate. None of these is
+# an MCP tool, except the ones noted as not in mcp_tools yet; don't write any as mcp__ names. Paths are under the Console's API URL. (Rule delete
+# and disable, the delivery outbox, histograms, vulnerability-data freshness, channel tests and the
+# audit log moved to MCP on 2026-10-06; see mcp_tools.)
+console_api:
+  ingest_token_rotation: >-
+    GET, POST, DELETE /v1/tenants/{tenant}/ingest-tokens; POST .../{tokenId}/rotate (graceDays,
+    default 7); PUT .../{tokenId}/schedule (rotateEveryDays) (admin, nsolid:agent-certificates).
+    Lists rotationDueAt, replacedBy, rotatedAt, lastUsedAt, and connected agents; the old token
+    retires once no connected agent presents it or the grace ends, and each retirement is audited.
+    Rotation isn't automatic: a pipeline or secrets manager calls rotate. GET
+    /v1/tenants/{tenant}/connection counts tokens due.
+  alert_channels: >-
+    PUT and DELETE /v1/tenants/{tenant}/alert-channels/{name} (admin, nsolid:settings->-integrations):
+    create and delete channels (webhook, Slack, Teams, PagerDuty, and email to 1 to 10 confirmed recipients). Secrets are write-only.
+    A test send is the admin-tier MCP tool test_alert_channel.
+  vex_statements: >-
+    Making or withdrawing a VEX statement on an app's finding (not affected, a false positive, fixed
+    in place, an accepted risk with a review date, or under investigation) is REST, the web Security
+    page, or the MCP tools set_vulnerability_statement and withdraw_vulnerability_statement (Triage
+    security findings permission; not in mcp_tools yet); GET and list_vulnerability_statements return
+    the history. list_vulnerabilities shows each open finding's `vex` and leaves out the
+    not-affected, false-positive and fixed ones.
+  audit_log_retention: >-
+    The audit log (MCP list_audit_events for admin tokens; REST GET /v1/tenants/{tenant}/audit) is
+    kept 400 days by default (the product docs' data retention page). It doesn't record tenant members' reads or
+    alert-triggered diagnostics (those are list_commands rows with origin alert).
+  change_stream: >-
+    GET /v1/tenants/{tenant}/stream (server-sent events, read): the changes listed under
+    events.change_stream as they happen. At most once and no history, so a trigger, never proof.
+  app_cpu: >-
+    GET /v1/tenants/{tenant}/apps/{app}/cpu and .../flame (read, nsolid:assets): an app's CPU over
+    time by package or function and its merged flame graph, from every profile including continuous
+    ones. Over MCP, continuous_cpu and continuous_hotspots (not in mcp_tools yet).
+
+# Phrases that describe something that doesn't exist or was retracted. Case-insensitive regexes,
+# checked against every content string (items, appendices, preamble, troubleshooting, glossary).
+retracted_claims:
+  - pattern: 'N\|Solid[^.]{0,160}(runtime )?security polic'
+    why: N|Solid runtime security policies aren't shipped (feature paused); retracted 2026-09-22.
+  - pattern: 'security polic[^.]{0,160}N\|Solid'
+    why: Same as above, other word order.
+  - pattern: 'anomaly detection|adaptive baseline|drift from (its|the process.s|the app.s) (own )?(history|baseline)'
+    why: >-
+      N|Solid has no anomaly detection: alert rules are fixed thresholds and event matches (confirmed
+      2026-09-16, and again against Console 7 source 2026-10-06). The behavioral watch and release
+      regressions compare an app with its own earlier CPU profiles; describe them as "a package newly
+      doing X compared with earlier profiles" or "more CPU than in the previous release".
+  - pattern: 'no (CLI )?flag (that )?disables `?eval'
+    why: --disallow-code-generation-from-strings exists (Node >= 9.8).
+  - pattern: 'alert[^.]{0,60}UI-only|UI-only[^.]{0,60}alert'
+    why: N|Solid Console 7 alert rules are read and written over MCP (list_alert_rules, set_alert_rule) and REST.
+  - pattern: 'production-safe (CPU flamegraphs and )?heap snapshots'
+    why: take_heap_snapshot pauses the process while the snapshot is written and needs memory headroom.
+  - pattern: 'silently (ignored|rejected)[^.]{0,80}NODE_OPTIONS|NODE_OPTIONS[^.]{0,80}silently (ignored|rejected)'
+    why: Disallowed NODE_OPTIONS flags fail startup ("is not allowed in NODE_OPTIONS").
+  - pattern: '\b(agent-exit|agent-missing|agent-found|process-blocked|process-unblocked|process-start|module-loaded|agent-packages-added|new-vulnerability-found|vulnerability-detected|package-vulnerabilities-updated|vulnerabilities-database-updated|nsolid-saved-view-match|nsolid-snapshot-generated|nsolid-profile-generated)\b'
+    why: >-
+      6.x Console event and webhook names. Console 7's process events are connect, disconnect,
+      loop_blocked, loop_unblocked, exit, reconfigure, packages_changed; a vanished process is a
+      `lost` tombstone (list_ended_processes), and vulnerabilities are findings, not events.
+  - pattern: '\b(information-dashboard|metrics-dashboard|metrics-historic|events-historic|global-filter|asset-summary|assets-in-progress|serverless-functions|host-uptime|server-info|track-heap-objects|runtime-code|tracing-detail|application-packages)\b|`heap-sampling`'
+    why: >-
+      6.x Console MCP tool names. Console 7's server is `nsolid` with snake_case tools (find_agents,
+      query_metric, list_events, take_heap_sampling, get_source_code, ...); health, server-info,
+      host-uptime, and serverless-functions have no counterpart.
+  - pattern: 'saved[- ]views?(.s)? (alerts?|on |with[^.]{0,40}actions?|actions?|can [^.]{0,30}(alert|capture)|threshold|notifications?|settings)|alerts? (is|are) (an? )?saved views?'
+    why: >-
+      In the 6.x Console an alert was a saved view with actions. In Console 7 saved views are named
+      filters (list_views, save_view), and alerts are alert rules (metric, event, finding, behavior)
+      with channels and diagnostics.
+  - pattern: '\bnsolid-cli\b'
+    why: >-
+      The 6.x Console's CLI. Console 7 has a REST API and an MCP server and no nsolid-cli (7.x docs
+      and source, 2026-10-06); custom commands still need the ZeroMQ connection Console 7 doesn't accept.
+  - pattern: '(doesn.t|does not|don.t|can.t|cannot|isn.t|aren.t|not)[^.]{0,20}list(ed)?[^.]{0,10}continuous( CPU)? profiles|continuous[- ]profiling freshness can.t'
+    why: Console 7's list_assets lists continuous profiles (origin continuous, finishedAt), so profiling freshness is provable over MCP.
+  - pattern: 'not to be (evaluating|working)|(shown|proven?) to exist[^.]{0,20}not|nothing (records|proves)[^.]{0,40}(rule|evaluat)|no (record|proof) (that|of)[^.]{0,30}(rule|evaluat)'
+    why: Console 7 rules carry health (list_alert_rules health.status ok, evaluatedAt), which proves a rule that never fired is being evaluated (Console 7 backend 6ab1bae, 2026-10-06).
+  - pattern: 'lost[^.]{0,40}(can.t|cannot|can not)[^.]{0,10}(be )?alert|(isn.t|aren.t|not) alertable|nothing alerts on a lost|no alert on (a )?lost|no (absence|no-data) alert'
+    why: Console 7 records a `lost` agent event that event rules match, and metric rules take noData fire (Console 7 backend 73df18b, 2026-10-06).
+  - pattern: '(can.t|cannot|don.t|doesn.t) count events|no (event[- ])?count(ing)? (condition|threshold)|(can.t|cannot) wait for a restart rate'
+    why: Console 7 event rules take count and withinMinutes, as a crash-loop rule does (Console 7 backend 4765f3d, 2026-10-06).
+  - pattern: '(arguments?|args?)[^.]{0,40}silently dropped|silently dropped[^.]{0,40}argument|misspelled[^.]{0,60}silently'
+    why: Every Console 7 MCP tool's arguments are strict, so a misspelled argument is an error (Console 7 backend be499c1, 2026-10-06).
+  - pattern: '(drops|omits|leaves out)[^.]{0,20}(finding|behavior)[^.]{0,10}rule.s condition|MCP (can.t|cannot) (delete|disable)|(can.t|cannot) be (deleted|disabled)[^.]{0,20}over MCP'
+    why: list_alert_rules shows every rule's condition, and set_alert_rule_enabled and delete_alert_rule exist (Console 7 backend be499c1, 9f1c392, 2026-10-06).
+  - pattern: 'no known[- ]exploited|no KEV|without a known[- ]exploited'
+    why: Console 7 findings carry knownExploited from CISA's KEV catalog, filterable in finding rules (Console 7 backend 9e27db0, 2026-10-06).
+  - pattern: 'email[^.]{0,30}(isn.t|is not|not) (a |an )?(supported )?(alert )?channel|no email (channel|alert|notification)'
+    why: Console 7 has email alert channels with 1 to 10 confirmed recipients (Console 7 backend 543d5ace, 2026-12-08).
+  - pattern: 'VEX[^.]{0,60}REST[- ]only|REST[- ]only[^.]{0,80}VEX|VEX[^.]{0,40}not (over|through) MCP'
+    why: set_vulnerability_statement and withdraw_vulnerability_statement make VEX statements over MCP (Console 7 backend 543d5ace, 2026-12-08).
+  - pattern: 'SBOM[^.]{0,80}no licen'
+    why: get_sbom carries each component's licenses from NCM (Console 7 backend 543d5ace, 2026-12-08).

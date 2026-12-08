@@ -1,0 +1,20 @@
+# Checklist item ids that have been renamed, oldest first. Consumers that store item ids (scoring
+# results, remediation state, decision records) can use this map to migrate. Hand-maintained;
+# scripts/validate-content-consistency.js checks every `to` id exists and no `from` id is reused.
+renames:
+  - date: 2026-09-23
+    reason: Slugs truncated mid-word by the original extraction (and one that contradicted its corrected content), fixed before any consumer pinned a version.
+    map:
+      testing-quality-assurance.synthetic-end-to-end-checks-run-continuously-against-product: testing-quality-assurance.synthetic-end-to-end-checks-run-continuously-against-production
+      observability-monitoring-logging-alerting.alerting-on-the-metrics-that-predict-incidents-not-just-conf: observability-monitoring-logging-alerting.alerting-on-metrics-that-predict-incidents
+      observability-monitoring-logging-alerting.on-call-ergonomics-every-alert-links-to-a-runbook-and-noisy-: observability-monitoring-logging-alerting.on-call-ergonomics-runbook-links-and-noise-pruning
+      data-management-privacy.pii-minimization-in-logs-error-reports-and-third-party-integ: data-management-privacy.pii-minimization-in-logs-error-reports-and-integrations
+      deployment-release-engineering.ci-gate-lint-unit-tests-integration-tests-all-pass-before-me: deployment-release-engineering.ci-gate-lint-and-tests-pass-before-merge
+      incident-response-disaster-recovery.post-incident-reviews-are-blameless-and-produce-tracked-acti: incident-response-disaster-recovery.post-incident-reviews-blameless-with-tracked-actions
+      vendor-support-escalation-matrix.a-single-consolidated-vendor-contact-sheet-exists-and-is-kep: vendor-support-escalation-matrix.consolidated-vendor-contact-sheet-kept-current
+      vendor-support-escalation-matrix.dns-registrar-and-tls-certificate-authority-support-escalati: vendor-support-escalation-matrix.dns-registrar-and-certificate-authority-escalation
+      compliance-governance.access-control-follows-least-privilege-and-is-periodically-r: compliance-governance.access-control-least-privilege-periodically-reviewed
+      ai-agent-automation-bot-governance.explicit-robots-txt-llms-txt-policy-for-public-facing-conten: ai-agent-automation-bot-governance.robots-txt-and-llms-txt-policy-for-public-content
+      documentation-runbooks.a-readme-that-gets-a-new-engineer-to-a-running-local-environ: documentation-runbooks.readme-gets-new-engineer-to-running-local-environment
+      documentation-runbooks.onboarding-documentation-covers-operational-context-not-just: documentation-runbooks.onboarding-docs-cover-operational-context
+      performance-scalability.websocket-horizontal-scaling-requires-affinity-or-backplane: performance-scalability.websocket-horizontal-scaling-requires-shared-backplane

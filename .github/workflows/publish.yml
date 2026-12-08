@@ -1,0 +1,40 @@
+name: publish
+
+# A v<version> tag publishes @nodesource/checklist at that version to npm. There's no npm token:
+# npm's trusted publishing accepts this workflow because the package's trusted publisher on
+# npmjs.com names this repository and this file (publish.yml). The tag must match package.json.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  # Trusted publishing exchanges GitHub's OIDC token for a one-time npm publish token.
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # Node 24 ships npm 11, which trusted publishing needs (11.5.1 or later).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - name: The tag matches package.json's version
+        run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
+      - run: npm ci
+      - run: pnpm --dir web install --frozen-lockfile
+      - run: npm test
+      - run: npm run build:package
+      # Kept before the publish, so a publish npm refuses can still be done by hand from the same file.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: dist/nodesource-checklist-*.tgz
+      - run: npm publish dist/nodesource-checklist-*.tgz --access public
