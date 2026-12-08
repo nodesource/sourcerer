@@ -1,15 +1,18 @@
 name: publish
 
-# A v<version> tag publishes @nodesource/checklist at that version to npm. There's no npm token:
-# npm's trusted publishing accepts this workflow because the package's trusted publisher on
-# npmjs.com names this repository and this file (publish.yml). The tag must match package.json.
+# A v<version> tag publishes @nodesource/checklist at that version to npm, with a provenance
+# attestation. Normally there's no npm token: npm's trusted publishing accepts this workflow because
+# the package's trusted publisher on npmjs.com names this repository and this file (publish.yml).
+# npm attaches a trusted publisher only to a package that already exists, so the first version
+# publishes with a short-lived token in the NPM_TOKEN secret instead. Delete that secret once the
+# trusted publisher is set. The tag must match package.json.
 on:
   push:
     tags: ['v*']
 
 permissions:
   contents: read
-  # Trusted publishing exchanges GitHub's OIDC token for a one-time npm publish token.
+  # Trusted publishing and the provenance attestation both use GitHub's OIDC token.
   id-token: write
 
 jobs:
@@ -23,6 +26,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
+          registry-url: 'https://registry.npmjs.org'
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: web/package.json
@@ -37,4 +41,7 @@ jobs:
         with:
           name: package
           path: dist/nodesource-checklist-*.tgz
-      - run: npm publish dist/nodesource-checklist-*.tgz --access public
+      - run: npm publish dist/nodesource-checklist-*.tgz --access public --provenance
+        env:
+          # Empty once the secret is deleted; trusted publishing doesn't need it.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
