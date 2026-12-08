@@ -77,7 +77,7 @@ The web build writes `web/dist/THIRD-PARTY-LICENSES.md`, the licenses of the pac
 
 ### Releasing
 
-Set `version` in `package.json`, merge to `main`, and push the tag `v<version>` (`v1.0.0`). The `publish` workflow tests, builds and publishes the package to npm through npm's trusted publishing, with no token and with a provenance attestation. npm attaches a trusted publisher only to a package that already exists, so the first version published with a short-lived token in the repository's `NPM_TOKEN` secret, which was deleted afterwards. The tag must match `package.json`. The workflow keeps the tarball as the run's `package` artifact, so if npm refuses the publish, someone with publish rights on `@nodesource` can publish that file by hand: `npm publish nodesource-checklist-<version>.tgz --access public`.
+Set `version` in `package.json`, merge to `main`, and push the tag `v<version>` (`v1.0.0`). The `publish` workflow tests, builds and publishes the package to npm through npm's trusted publishing, with no token and with a provenance attestation. npm attaches a trusted publisher only to a package that already exists, so the first version published with a short-lived token in the repository's `NPM_TOKEN` secret, which was deleted afterwards. The tag must match `package.json`. The same tag deploys the web console to GitHub Pages (the `pages` workflow), at https://nodesource.github.io/sourcerer/. The `publish` workflow keeps the tarball as the run's `package` artifact, so if npm refuses the publish, someone with publish rights on `@nodesource` can publish that file by hand: `npm publish nodesource-checklist-<version>.tgz --access public`.
 
 ## License
 
