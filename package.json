@@ -1,6 +1,6 @@
 {
   "name": "sourcerer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Production-readiness checklist for Node.js, authored as structured data and rendered to Markdown.",
   "main": "index.js",
