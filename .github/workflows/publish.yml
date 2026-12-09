@@ -41,7 +41,8 @@ jobs:
         with:
           name: package
           path: dist/nodesource-checklist-*.tgz
-      - run: npm publish dist/nodesource-checklist-*.tgz --access public --provenance
+      # ./ makes npm read a file: dist/<name>.tgz alone is a GitHub owner/repo shorthand.
+      - run: npm publish ./dist/nodesource-checklist-*.tgz --access public --provenance
         env:
           # Empty once the secret is deleted; trusted publishing doesn't need it.
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
