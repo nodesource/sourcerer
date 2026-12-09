@@ -1,11 +1,10 @@
 name: publish
 
-# A v<version> tag publishes @nodesource/checklist at that version to npm, with a provenance
-# attestation. Normally there's no npm token: npm's trusted publishing accepts this workflow because
-# the package's trusted publisher on npmjs.com names this repository and this file (publish.yml).
-# npm attaches a trusted publisher only to a package that already exists, so the first version
-# publishes with a short-lived token in the NPM_TOKEN secret instead. Delete that secret once the
-# trusted publisher is set. The tag must match package.json.
+# A v<version> tag stages @nodesource/checklist at that version on npm, with a provenance
+# attestation. It is installable once a maintainer approves it with 2FA, under Staged Packages on
+# npmjs.com or with `npm stage approve`. There's no npm token: npm's trusted publishing accepts this
+# workflow because the package's trusted publisher on npmjs.com names this repository and this file
+# (publish.yml), and that publisher may only stage. The tag must match package.json.
 on:
   push:
     tags: ['v*']
@@ -21,7 +20,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      # Node 24 ships npm 11, which trusted publishing needs (11.5.1 or later).
+      # Node 24 ships npm 11, which staged publishing needs (11.15.0 or later).
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -42,7 +41,4 @@ jobs:
           name: package
           path: dist/nodesource-checklist-*.tgz
       # ./ makes npm read a file: dist/<name>.tgz alone is a GitHub owner/repo shorthand.
-      - run: npm publish ./dist/nodesource-checklist-*.tgz --access public --provenance
-        env:
-          # Empty once the secret is deleted; trusted publishing doesn't need it.
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: npm stage publish ./dist/nodesource-checklist-*.tgz --access public --provenance
